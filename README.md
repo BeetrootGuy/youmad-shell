@@ -8,7 +8,7 @@ Downloads albums and playlists from YouTube Music with a single command.
 
 Yeah, we know. Another downloader script. How original. But this one actually works without making you want to throw your laptop out the window. Besides, **this one downloads the highest audio quality and never does any re-encoding**.
 
-<img src="https://github.com/youmad-app/youmad-shell/blob/main/youmad-neon.jpeg" width="500">
+<img src="https://github.com/youmad-app/youmad-shell/blob/main/youmad-neon.png" width="500">
 
 ## Why YouMAD? Exists
 
