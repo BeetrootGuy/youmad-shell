@@ -138,6 +138,21 @@ load_config() {
     fi
 }
 
+# Common args every yt-dlp invocation should use (auth + identity).
+# Previously BROWSER/USER_AGENT were collected during --config but never
+# actually passed to yt-dlp, which causes intermittent 403s on YouTube
+# Music streams that require an authenticated session. We also opt in to
+# downloading the EJS challenge-solver scripts from GitHub as a fallback,
+# since YouTube now requires solving a JS signature/n challenge and not
+# every yt-dlp install ships the yt-dlp-ejs package out of the box.
+COMMON_YTDLP_ARGS=()
+build_common_ytdlp_args() {
+    COMMON_YTDLP_ARGS=(--user-agent "$USER_AGENT" --remote-components ejs:github)
+    if [[ -n "$BROWSER" ]]; then
+        COMMON_YTDLP_ARGS+=(--cookies-from-browser "$BROWSER")
+    fi
+}
+
 # Parse arguments
 parse_arguments() {
     for arg in "$@"; do
@@ -231,7 +246,7 @@ get_album_info() {
     local get_year="${2:-false}"
     local temp_json="/tmp/youmad_info_$$.json"
 
-    if yt-dlp --dump-json --flat-playlist --no-warnings --quiet "$url" > "$temp_json" 2>/dev/null; then
+    if yt-dlp --dump-json --flat-playlist --no-warnings --quiet "${COMMON_YTDLP_ARGS[@]}" "$url" > "$temp_json" 2>/dev/null; then
         local album_title
         local year=""
         
@@ -306,7 +321,7 @@ get_track_year() {
     local temp_json="/tmp/youmad_track_$$.json"
     local year=""
     
-    if yt-dlp --dump-json --no-warnings --quiet "$track_url" > "$temp_json" 2>/dev/null; then
+    if yt-dlp --dump-json --no-warnings --quiet "${COMMON_YTDLP_ARGS[@]}" "$track_url" > "$temp_json" 2>/dev/null; then
         # Try multiple fields for year
         year=$(jq -r '
             .release_year // 
@@ -641,7 +656,7 @@ download_album() {
     local temp_urls="/tmp/youmad_urls_$.txt"
     local start_time=$(date +%s)
 
-    if ! yt-dlp --flat-playlist --get-url "$url" > "$temp_urls" 2>/dev/null; then
+    if ! yt-dlp --flat-playlist --get-url "${COMMON_YTDLP_ARGS[@]}" "$url" > "$temp_urls" 2>/dev/null; then
         log "ERROR" "Failed to extract track URLs: $url"
         rm -f "$temp_urls"
         return 1
@@ -673,12 +688,13 @@ download_album() {
         [[ "$VERBOSE" == true ]] && log "INFO" "Downloading track $track_num/$track_count"
 
         local dl_args=(
+            "${COMMON_YTDLP_ARGS[@]}"
             --embed-metadata --add-metadata
             --format "bestaudio/best"
             --no-embed-thumbnail --write-thumbnail
             --no-mtime --limit-rate "$LIMIT_RATE"
             --sleep-interval 3 --max-sleep-interval 8
-            --retries 3 --fragment-retries 3
+            --retries 3 --fragment-retries 3 --retry-sleep 5
             -o "${artist_clean}/%(album,Unknown Album|sanitize)s/temp_%(title|sanitize)s.%(ext)s"
         )
 
@@ -913,6 +929,7 @@ main() {
 
     parse_arguments "$@"
     load_config
+    build_common_ytdlp_args
     initialize_files
     check_dependencies
     process_urls
